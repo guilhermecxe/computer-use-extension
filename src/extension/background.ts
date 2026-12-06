@@ -3,8 +3,9 @@
  * com token de pareamento) e executa as tools pedidas por ele.
  */
 import {
-  PORTA_PADRAO, type MensagemDaExtensao, type MensagemDoServidor, type Pedido, type Resposta,
+  CODIGO_TOKEN_INVALIDO, PORTA_PADRAO, type MensagemDaExtensao, type MensagemDoServidor, type Pedido, type Resposta,
 } from "../shared/protocolo.ts";
+import { definirEstado } from "./estado.ts";
 import { EXECUTORES } from "./ferramentas.ts";
 
 const INTERVALO_RECONEXAO_MS = 1000;
@@ -24,7 +25,10 @@ function agendarReconexao(): void {
 async function conectar(): Promise<void> {
   if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
   const { porta, token } = await chrome.storage.local.get(["porta", "token"]);
-  if (typeof token !== "string" || !token) return; // sem pareamento ainda; storage.onChanged reconecta
+  if (typeof token !== "string" || !token) {
+    await definirEstado("nao-configurada"); // storage.onChanged reconecta quando o usuário salvar
+    return;
+  }
   const ws = new WebSocket(`ws://127.0.0.1:${typeof porta === "number" ? porta : PORTA_PADRAO}`);
   socket = ws;
   ws.onopen = () => enviar(ws, { tipo: "ola", token });
@@ -35,11 +39,14 @@ async function conectar(): Promise<void> {
     } catch {
       return;
     }
-    if (msg.tipo === "ping") enviar(ws, { tipo: "pong" });
+    if (msg.tipo === "bem-vindo") void definirEstado("conectada");
+    else if (msg.tipo === "ping") enviar(ws, { tipo: "pong" });
     else if (msg.tipo === "pedido") void executar(ws, msg);
   };
-  ws.onclose = () => {
-    if (socket === ws) socket = null;
+  ws.onclose = (ev) => {
+    if (socket !== ws) return; // conexão antiga, já substituída por outra
+    socket = null;
+    void definirEstado(ev.code === CODIGO_TOKEN_INVALIDO ? "token-recusado" : "desconectada");
     agendarReconexao();
   };
   ws.onerror = () => {};
@@ -58,7 +65,7 @@ async function executar(ws: WebSocket, pedido: Pedido): Promise<void> {
 }
 
 chrome.storage.onChanged.addListener((mudancas, area) => {
-  if (area !== "local" || !("porta" in mudancas || "token" in mudancas)) return;
+  if (area !== "local" || !("porta" in mudancas || "token" in mudancas || "salvoEm" in mudancas)) return;
   const antigo = socket;
   socket = null;
   antigo?.close();

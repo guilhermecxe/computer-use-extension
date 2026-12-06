@@ -4,6 +4,23 @@
   "description": "Deixa o Claude Code controlar abas de um grupo dedicado (\"Claude\") via um servidor MCP local.",
   "version": "0.1.0",
   "minimum_chrome_version": "120",
-  "background": { "service_worker": "background.js", "type": "module" },
-  "permissions": ["debugger", "tabs", "tabGroups", "storage", "alarms"]
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "debugger",
+    "tabs",
+    "tabGroups",
+    "storage",
+    "alarms"
+  ],
+  "action": {
+    "default_title": "Claude Computer Use",
+    "default_popup": "opcoes.html"
+  },
+  "options_ui": {
+    "page": "opcoes.html",
+    "open_in_tab": false
+  }
 }

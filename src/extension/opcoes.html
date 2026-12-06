@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Claude Computer Use — configuração</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; min-width: 300px; color: #222; }
+    h1 { font-size: 16px; margin: 0 0 12px; }
+    label { display: block; font-size: 13px; margin: 10px 0 4px; }
+    input { width: 100%; box-sizing: border-box; padding: 6px; font-size: 13px; }
+    .linha { display: flex; gap: 6px; }
+    .linha input { flex: 1; }
+    button { margin-top: 12px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+    #estado { margin-top: 14px; font-size: 13px; padding: 6px 8px; border-radius: 4px; background: #eee; }
+    #estado[data-estado="conectada"] { background: #dff5e1; color: #17612a; }
+    #estado[data-estado="token-recusado"] { background: #fde2e1; color: #8a1c17; }
+    #estado[data-estado="desconectada"] { background: #fff4d6; color: #6b4e00; }
+    p.ajuda { font-size: 12px; color: #666; margin: 10px 0 0; }
+  </style>
+</head>
+<body>
+  <h1>Claude Computer Use</h1>
+  <form id="form">
+    <label for="porta">Porta</label>
+    <input id="porta" type="number" min="1" max="65535" placeholder="17321">
+    <label for="token">Token</label>
+    <div class="linha">
+      <input id="token" type="password" autocomplete="off" spellcheck="false">
+      <button id="mostrar" type="button" aria-label="Mostrar ou ocultar a senha" title="Mostrar ou ocultar" style="margin-top:0">👁</button>
+    </div>
+    <button id="salvar" type="submit">Salvar</button>
+  </form>
+  <div id="estado" role="status" aria-live="polite">…</div>
+  <p class="ajuda">Use a mesma porta e o mesmo token configurados no servidor MCP (CUE_PORTA e CUE_TOKEN).</p>
+  <script type="module" src="opcoes.js"></script>
+</body>
+</html>

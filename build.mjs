@@ -17,13 +17,13 @@ await build({
 });
 
 await build({
-  entryPoints: ["src/extension/background.ts"],
-  outfile: "dist/extension/background.js",
+  entryPoints: { background: "src/extension/background.ts", opcoes: "src/extension/opcoes.ts" },
+  outdir: "dist/extension",
   bundle: true,
   platform: "browser",
   format: "esm",
   target: "chrome120",
   logLevel: "warning",
 });
-copyFileSync("src/extension/manifest.json", "dist/extension/manifest.json");
+for (const f of ["manifest.json", "opcoes.html"]) copyFileSync(`src/extension/${f}`, `dist/extension/${f}`);
 console.log("build ok: dist/server/main.js, dist/extension/");
