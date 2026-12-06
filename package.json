@@ -1,0 +1,21 @@
+{
+  "name": "computer-use-extension",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Extensão do Microsoft Edge + servidor MCP local para computer use no navegador.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run --project unit",
+    "test:evals": "vitest run --project evals"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
