@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Interação</title>
+<style>
+  body { margin: 0; font-family: sans-serif; }
+  #botao { position: absolute; left: 40px; top: 80px; width: 180px; height: 40px; }
+  #alvo-hover { position: absolute; left: 260px; top: 80px; width: 180px; height: 40px; background: #eee; }
+  #origem { position: absolute; left: 40px; top: 300px; width: 100px; height: 60px; background: #9cf; }
+  #destino { position: absolute; left: 300px; top: 300px; width: 140px; height: 80px; background: #fc9; }
+  form { position: absolute; left: 40px; top: 160px; }
+</style></head>
+<body>
+  <h1>Página de interação</h1>
+  <button id="botao">Botão principal</button>
+  <div id="alvo-hover">Passe o mouse</div>
+  <form onsubmit="return false">
+    <input id="nome" aria-label="Nome">
+    <select id="cor" aria-label="Cor"><option>vermelho</option><option>azul</option></select>
+    <label><input type="checkbox" id="aceito"> Aceito os termos</label>
+  </form>
+  <div id="origem" role="button" aria-label="Origem">Origem</div>
+  <div id="destino" role="region" aria-label="Destino">Destino</div>
+  <script>
+    // Registro de eventos lido pelos evals (window.eventos).
+    window.eventos = [];
+    const registra = (tipo, e, extra = {}) => window.eventos.push({
+      tipo, alvo: e.target && e.target.id, confiavel: e.isTrusted, botao: e.button, detalhe: e.detail,
+      ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey, ...extra,
+    });
+    const botao = document.getElementById("botao");
+    botao.addEventListener("click", (e) => registra("click", e));
+    botao.addEventListener("dblclick", (e) => registra("dblclick", e));
+    botao.addEventListener("contextmenu", (e) => { e.preventDefault(); registra("contextmenu", e); });
+    botao.addEventListener("auxclick", (e) => registra("auxclick", e));
+    document.getElementById("alvo-hover").addEventListener("mouseenter", (e) => registra("mouseenter", e));
+    const nome = document.getElementById("nome");
+    nome.addEventListener("input", (e) => registra("input", e));
+    nome.addEventListener("keydown", (e) => registra("keydown", e, { tecla: e.key }));
+    document.getElementById("cor").addEventListener("change", (e) => registra("change", e));
+    document.getElementById("aceito").addEventListener("change", (e) => registra("change", e));
+    let arrastando = false;
+    document.getElementById("origem").addEventListener("pointerdown", (e) => { arrastando = true; registra("pegou", e); });
+    document.addEventListener("pointerup", (e) => {
+      if (!arrastando) return;
+      arrastando = false;
+      const d = document.getElementById("destino").getBoundingClientRect();
+      if (e.clientX >= d.left && e.clientX <= d.right && e.clientY >= d.top && e.clientY <= d.bottom) registra("soltou", e);
+    });
+  </script>
+</body></html>

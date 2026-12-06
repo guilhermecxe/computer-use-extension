@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Grande</title></head>
+<body>
+  <div id="conteudo"></div>
+  <script>
+    const partes = [];
+    for (let i = 0; i < 3000; i++) partes.push("<p>Parágrafo número " + i + " com algum texto.</p>");
+    document.getElementById("conteudo").innerHTML = partes.join("");
+  </script>
+</body></html>

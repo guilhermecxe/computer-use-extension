@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Console</title></head>
+<body>
+  <p>Página de console e rede</p>
+  <script>
+    console.log("ola console");
+    console.warn("aviso teste");
+    console.error("erro teste");
+    fetch("/api/dados").then((r) => r.json()).then((d) => { document.body.dataset.valor = d.valor; });
+  </script>
+</body></html>
