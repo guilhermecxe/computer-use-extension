@@ -11,3 +11,6 @@ node_modules/
 dist/
 coverage/
 *.tsbuildinfo
+
+# Configuração local do servidor MCP (contém o token de pareamento)
+.mcp.json
