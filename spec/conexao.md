@@ -12,6 +12,9 @@ extensão do Edge por um canal local, que só a extensão pareada pode usar.
 - B5: Quando o servidor reinicia, a extensão se reconecta sozinha, sem ação do usuário.
 - B6: Sem token configurado, o servidor não inicia e informa o motivo.
 - B7: Argumentos inválidos numa tool resultam em erro descritivo naquela chamada; o servidor continua funcionando.
+- B8: A extensão tem uma tela de configuração (aberta pelo ícone da extensão e pelas opções dela) onde o usuário informa porta e token; ao salvar, a extensão passa a usar os novos valores e conecta, sem precisar ser recarregada.
+- B9: A tela de configuração mostra o estado da conexão e o atualiza sozinha: Não configurada, Conectada, Desconectada ou Token recusado.
+- B10: A tela de configuração mostra a porta e o token já salvos ao ser aberta, com o token oculto por padrão.
 
 ## Invariantes (nunca podem quebrar)
 - I1: O canal da extensão só aceita conexões pelo endereço de loopback (127.0.0.1); nunca por outras interfaces de rede da máquina.
@@ -31,6 +34,9 @@ extensão do Edge por um canal local, que só a extensão pareada pode usar.
 - src/server/ponte.ts
 - src/extension/background.ts
 - src/extension/manifest.json
+- src/extension/opcoes.html
+- src/extension/opcoes.ts
+- src/extension/estado.ts
 - build.mjs
 - src/shared/protocolo.ts
 
@@ -42,6 +48,7 @@ extensão do Edge por um canal local, que só a extensão pareada pode usar.
   - `CUE_TIMEOUT_MS` (opcional, padrão 30000): tempo limite de cada chamada de tool.
   - `CUE_SEM_JS` (opcional): `1` desliga a tool `evaluate_js`.
 - Extensão: lê a configuração de `chrome.storage.local`, chaves `porta` (número) e `token` (texto); reage a mudanças dessas chaves sem precisar ser recarregada.
+- Tela de configuração: `opcoes.html` na raiz da extensão, com campos rotulados "Porta" e "Token", botão "Salvar" e um elemento com papel `status` cujo texto é o estado da conexão (Não configurada, Conectada, Desconectada, Token recusado).
 - Resultado das tools: um bloco de texto para o modelo e, quando há dados, `structuredContent` com os campos documentados em cada spec. Erro = resultado com `isError: true` e mensagem em texto.
 - Tools do navegador aceitam o argumento opcional `aba` (id); sem ele, agem sobre a aba alvo (ver spec/abas.md).
 

@@ -181,10 +181,13 @@ export interface Navegador {
   contexto: BrowserContext;
   /** Service worker da extensão, para inspecionar o estado do navegador (ex.: grupos de abas). */
   extensao: Worker;
+  /** Id da extensão (para abrir páginas dela, ex.: chrome-extension://<id>/opcoes.html). */
+  idExtensao: string;
   encerrar(): Promise<void>;
 }
 
-export async function iniciarNavegador(porta: number, token: string): Promise<Navegador> {
+/** Sem `porta` e `token`, a extensão fica sem configuração (como recém-instalada). */
+export async function iniciarNavegador(porta?: number, token?: string): Promise<Navegador> {
   if (!existsSync(path.join(EXTENSAO, "manifest.json")))
     throw new Error(`Extensão não encontrada em ${EXTENSAO}. Rode "npm run build".`);
   // ADR 0003: Edge instalado + Extensions.loadUnpacked pelo CDP (nenhum navegador é baixado).
@@ -202,10 +205,12 @@ export async function iniciarNavegador(porta: number, token: string): Promise<Na
   const { id } = (await cdp.send("Extensions.loadUnpacked" as any, { path: EXTENSAO })) as { id: string };
   const doServiceWorker = () => contexto.serviceWorkers().find((w) => w.url().startsWith(`chrome-extension://${id}/`));
   const extensao = await esperar(async () => doServiceWorker(), 15_000, "service worker da extensão iniciar");
-  await extensao.evaluate((cfg) => chrome.storage.local.set(cfg), { porta, token });
+  if (porta !== undefined && token !== undefined)
+    await extensao.evaluate((cfg) => chrome.storage.local.set(cfg), { porta, token });
   return {
     contexto,
     extensao,
+    idExtensao: id,
     encerrar: async () => {
       await contexto.close();
       rmSync(perfil, { recursive: true, force: true });
