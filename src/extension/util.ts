@@ -99,15 +99,19 @@ export function formatarArvore(
  * Nós que combinam com a consulta: pelo nome (contém, sem diferenciar maiúsculas) ou pelo papel exato.
  * Ordem: elementos antes de nós de texto; nome exato antes de parcial; interativos antes.
  */
+/** Papéis ARIA cujo nome na árvore de acessibilidade do navegador é outro. */
+const PAPEIS_ARIA: Record<string, string> = { img: "image", presentation: "none" };
+
 export function procurar(nos: NoAx[], consulta: string, limite = 20): NoAx[] {
   const c = consulta.trim().toLowerCase();
+  const papelConsulta = PAPEIS_ARIA[c] ?? c;
   const candidatos = nos.filter((n) => {
     if (n.ignored || n.backendDOMNodeId === undefined || papel(n) === "InlineTextBox") return false;
-    return nome(n).toLowerCase().includes(c) || papel(n).toLowerCase() === c;
+    return nome(n).toLowerCase().includes(c) || papel(n).toLowerCase() === papelConsulta;
   });
   const peso = (n: NoAx) =>
     (PAPEIS_DE_TEXTO.has(papel(n)) ? 100 : 0) +
-    (nome(n).toLowerCase() === c || papel(n).toLowerCase() === c ? 0 : 10) +
+    (nome(n).toLowerCase() === c || papel(n).toLowerCase() === papelConsulta ? 0 : 10) +
     (interativo(n) ? 0 : 1);
   return candidatos
     .map((n, i) => ({ n, i }))

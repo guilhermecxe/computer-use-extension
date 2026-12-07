@@ -67,6 +67,12 @@ describe("procurar", () => {
     expect(procurar(arvore, "button").map((n) => n.nodeId)).toEqual(["4"]);
     expect(procurar(arvore, "passe o mouse").map((n) => n.nodeId)).toEqual(["7"]);
   });
+  it("aceita o nome ARIA do papel (img → image)", () => {
+    const comImagem: NoAx[] = [
+      { nodeId: "9", ignored: false, backendDOMNodeId: 9, role: { value: "image" }, name: { value: "ok" } },
+    ];
+    expect(procurar(comImagem, "img").map((n) => n.nodeId)).toEqual(["9"]);
+  });
 });
 
 describe("interpretarTeclas", () => {

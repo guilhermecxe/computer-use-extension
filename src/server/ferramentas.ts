@@ -60,10 +60,14 @@ export const FERRAMENTAS: Ferramenta[] = [
     nome: "wait_for",
     descricao:
       "Espera um texto aparecer (`texto`), sumir (`textoSumir`) ou um tempo passar (`segundos`). " +
+      "Também espera um elemento aparecer (`elemento`, devolve a ref) ou sumir (`elementoSumir`), " +
+      "consultando nome de acessibilidade ou papel como `find` (serve para ícones/status sem texto visível). " +
       "Dá erro se a condição não ocorrer em `timeoutMs` (padrão 10000).",
     esquema: z.object({
       texto: z.string().optional(),
       textoSumir: z.string().optional(),
+      elemento: z.string().min(1).optional(),
+      elementoSumir: z.string().min(1).optional(),
       segundos: z.number().nonnegative().max(60).optional(),
       timeoutMs: z.number().int().positive().max(120_000).optional(),
       aba,

@@ -76,6 +76,22 @@ async function esperarCondicao(tabId: number, expressao: string, timeoutMs: numb
 
 const textoDaPagina = `(document.body ? document.body.innerText : "")`;
 
+/** Espera algum nó de acessibilidade combinar (ou nenhum, se `sumir`) com a consulta, como em `find`. */
+async function esperarElemento(tabId: number, consulta: string, sumir: boolean, timeoutMs: number): Promise<NoAx | undefined> {
+  const fim = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      const achado = procurar(await arvoreAx(tabId), consulta, 1)[0];
+      if (sumir ? !achado : achado) return achado;
+    } catch {
+      /* página navegando */
+    }
+    if (Date.now() >= fim)
+      throw new Error(`Tempo esgotado (${timeoutMs} ms) esperando o elemento "${consulta}" ${sumir ? "sumir" : "aparecer"}.`);
+    await esperarMs(150);
+  }
+}
+
 // ── refs e coordenadas ────────────────────────────────────────────────────────
 
 class RefInvalida extends Error {
@@ -124,12 +140,22 @@ async function chamarEm(tabId: number, objectId: string, funcao: string, args: u
 /** Elemento de uma ref (nós de texto viram o elemento pai). */
 const ELEMENTO = "(this.nodeType === Node.TEXT_NODE ? this.parentElement : this)";
 
+/** Rola até o elemento só se o centro dele estiver fora da área visível (rolar fecha menus suspensos). */
+const ROLAR_SE_PRECISO = `function rolarSePreciso(el) {
+  const b = el.getBoundingClientRect();
+  const x = b.left + b.width / 2, y = b.top + b.height / 2;
+  const visivel = x >= 0 && y >= 0 && x <= window.innerWidth && y <= window.innerHeight;
+  if (!visivel) el.scrollIntoView({ block: "center", inline: "center" });
+  return visivel;
+}`;
+
 /** Centro do elemento em coordenadas CSS da área visível, rolando até ele se preciso. */
 async function centroDaRef(tabId: number, ref: string): Promise<{ x: number; y: number }> {
   const objectId = await objetoDaRef(tabId, ref);
   return chamarEm(tabId, objectId, `function () {
     const el = ${ELEMENTO};
-    el.scrollIntoView({ block: "center", inline: "center" });
+    ${ROLAR_SE_PRECISO}
+    rolarSePreciso(el);
     const b = el.getBoundingClientRect();
     return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
   }`);
@@ -187,8 +213,9 @@ async function focar(tabId: number, ref: string): Promise<void> {
   const objectId = await objetoDaRef(tabId, ref);
   await chamarEm(tabId, objectId, `function () {
     const el = ${ELEMENTO};
-    el.scrollIntoView({ block: "center" });
-    el.focus();
+    ${ROLAR_SE_PRECISO}
+    rolarSePreciso(el);
+    el.focus({ preventScroll: true });
     if (typeof el.setSelectionRange === "function" && typeof el.value === "string") {
       try { el.setSelectionRange(el.value.length, el.value.length); } catch {}
     }
@@ -244,9 +271,12 @@ export const EXECUTORES: Record<string, (a: Args) => Promise<Saida>> = {
       await esperarCondicao(id, `${textoDaPagina}.includes(${JSON.stringify(a.texto)})`, timeoutMs, `o texto "${a.texto}" aparecer`);
     if (a.textoSumir !== undefined)
       await esperarCondicao(id, `!${textoDaPagina}.includes(${JSON.stringify(a.textoSumir)})`, timeoutMs, `o texto "${a.textoSumir}" sumir`);
-    if (a.segundos === undefined && a.texto === undefined && a.textoSumir === undefined)
-      throw new Error("Informe `texto`, `textoSumir` ou `segundos`.");
-    return { dados: { esperouMs: Date.now() - inicio } };
+    let ref: string | undefined;
+    if (a.elemento !== undefined) ref = registrarRef(id, (await esperarElemento(id, a.elemento, false, timeoutMs))!);
+    if (a.elementoSumir !== undefined) await esperarElemento(id, a.elementoSumir, true, timeoutMs);
+    if ([a.segundos, a.texto, a.textoSumir, a.elemento, a.elementoSumir].every((v) => v === undefined))
+      throw new Error("Informe `texto`, `textoSumir`, `elemento`, `elementoSumir` ou `segundos`.");
+    return { dados: ref === undefined ? { esperouMs: Date.now() - inicio } : { esperouMs: Date.now() - inicio, ref } };
   },
 
   // leitura
