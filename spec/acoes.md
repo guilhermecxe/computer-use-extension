@@ -16,6 +16,7 @@ e preencher formulários, apontando elementos por ref ou por coordenadas do scre
 - B9: `fill_form` preenche vários campos de uma vez: texto, seleção (select) e caixa de marcação, e a página percebe as mudanças.
 - B10: `drag` arrasta de um elemento ou ponto até outro, e a página reconhece o arraste.
 - B11: Uma ref que não existe mais (a página navegou ou o elemento sumiu) gera erro pedindo um novo `snapshot`.
+- B12: Ações por ref só rolam a página quando o elemento está fora da área visível; um elemento já visível (ex.: item de um menu suspenso aberto, que fecha ao rolar) recebe a ação sem que a página role.
 
 ## Invariantes (nunca podem quebrar)
 - I1: Toda entrada de mouse e teclado gerada pelas ações chega à página como entrada confiável do usuário (`isTrusted`).

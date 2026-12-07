@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Menu</title>
+<style>
+  body { margin: 0; height: 3000px; font-family: sans-serif; }
+  #abrir { position: absolute; left: 40px; top: 560px; height: 30px; }
+  #menu { position: absolute; left: 40px; top: 595px; width: 200px; background: #eee; border: 1px solid #999; }
+  #menu [role=menuitemradio] { padding: 8px; cursor: pointer; }
+  #campo { position: absolute; left: 300px; top: 640px; }
+</style></head>
+<body>
+  <h1>Página com menu suspenso</h1>
+  <button id="abrir" aria-haspopup="menu">Visibilidade: Pública</button>
+  <div id="menu" role="menu" aria-label="Visibilidade" hidden>
+    <div role="menuitemradio" aria-checked="true" id="publica">Pública</div>
+    <div role="menuitemradio" aria-checked="false" id="privada">Privada</div>
+  </div>
+  <input id="campo" aria-label="Campo visível">
+  <script>
+    // Como em muitos sites (ex.: GitHub), o menu fecha quando a página rola.
+    const menu = document.getElementById("menu");
+    const abrir = document.getElementById("abrir");
+    window.escolha = null;
+    abrir.addEventListener("click", () => { menu.hidden = false; });
+    window.addEventListener("scroll", () => { menu.hidden = true; });
+    for (const item of menu.querySelectorAll("[role=menuitemradio]")) {
+      item.addEventListener("click", () => {
+        window.escolha = item.id;
+        abrir.textContent = "Visibilidade: " + item.textContent;
+        menu.hidden = true;
+      });
+    }
+  </script>
+</body></html>

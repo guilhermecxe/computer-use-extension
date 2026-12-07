@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Status</title>
+<style>.icone { display: inline-block; width: 16px; height: 16px; background: green; border-radius: 50%; }</style>
+</head>
+<body>
+  <h1>Execução</h1>
+  <div id="linha">Build #1
+    <span id="carregando" role="progressbar" aria-label="Em andamento" class="icone" style="background:orange"></span>
+  </div>
+  <script>
+    // Como no GitHub Actions: o estado é um ícone sem texto visível, só com rótulo de acessibilidade.
+    setTimeout(() => {
+      document.getElementById("carregando").remove();
+      const ok = document.createElement("span");
+      ok.className = "icone";
+      ok.setAttribute("role", "img");
+      ok.setAttribute("aria-label", "concluído com sucesso");
+      ok.id = "concluido";
+      document.getElementById("linha").append(ok);
+    }, 800);
+  </script>
+</body></html>
