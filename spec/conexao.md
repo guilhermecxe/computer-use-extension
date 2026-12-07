@@ -15,23 +15,28 @@ extensão do Edge por um canal local, que só a extensão pareada pode usar.
 - B8: A extensão tem uma tela de configuração (aberta pelo ícone da extensão e pelas opções dela) onde o usuário informa porta e token; ao salvar, a extensão passa a usar os novos valores e conecta, sem precisar ser recarregada.
 - B9: A tela de configuração mostra o estado da conexão e o atualiza sozinha: Não configurada, Conectada, Desconectada ou Token recusado.
 - B10: A tela de configuração mostra a porta e o token já salvos ao ser aberta, com o token oculto por padrão.
+- B11: Várias instâncias do servidor com a mesma porta e o mesmo token funcionam ao mesmo tempo (ex.: o chat e as sessões do Claude Desktop, ou várias sessões do Claude Code): nenhuma termina por encontrar a porta ocupada, e as tools de todas agem no navegador pela única extensão conectada [[0004]].
+- B12: Quando a instância que ocupa a porta termina, as demais instâncias em execução continuam funcionando, sem precisar ser reiniciadas [[0004]].
 
 ## Invariantes (nunca podem quebrar)
 - I1: O canal da extensão só aceita conexões pelo endereço de loopback (127.0.0.1); nunca por outras interfaces de rede da máquina.
 - I2: Toda chamada de tool termina (com resultado ou erro) dentro do tempo limite configurado, mesmo que o navegador não responda.
+- I3: Uma instância com token diferente não usa o navegador pelas outras instâncias: suas tools respondem com erro, e as instâncias com o token certo continuam funcionando.
 
 ## Qualidade
 - Q1: Depois que o servidor volta, a extensão se reconecta em até 5 segundos.
+- Q2: Depois que a instância que ocupa a porta termina, as demais voltam a funcionar em até 5 segundos.
 
 ## Fora de escopo
-- Mais de uma extensão (ou navegador) conectada ao mesmo servidor ao mesmo tempo.
+- Mais de uma extensão (ou navegador) conectada ao mesmo tempo (várias instâncias do servidor, sim: B11).
+- Isolar a aba alvo por cliente: instâncias simultâneas compartilham a mesma aba alvo [[0004]].
 - Transporte MCP por HTTP; só stdio.
 - Lista de domínios bloqueados (fica para depois do MVP).
 
 ## Implementação
 - src/server/main.ts
 - src/server/ferramentas.ts
-- src/server/ponte.ts
+- src/server/ponte.ts (central e satélites, ADR 0004)
 - src/extension/background.ts
 - src/extension/manifest.json
 - src/extension/opcoes.html
@@ -55,5 +60,5 @@ extensão do Edge por um canal local, que só a extensão pareada pode usar.
 ## Removidos
 
 ## Referências
-- Decisões: [[0001]], [[0002]], [[0003]]
+- Decisões: [[0001]], [[0002]], [[0003]], [[0004]]
 - Evals: evals/conexao/
