@@ -17,6 +17,7 @@ e preencher formulários, apontando elementos por ref ou por coordenadas do scre
 - B10: `drag` arrasta de um elemento ou ponto até outro, e a página reconhece o arraste.
 - B11: Uma ref que não existe mais (a página navegou ou o elemento sumiu) gera erro pedindo um novo `snapshot`.
 - B12: Ações por ref só rolam a página quando o elemento está fora da área visível; um elemento já visível (ex.: item de um menu suspenso aberto, que fecha ao rolar) recebe a ação sem que a página role.
+- B13: `scroll` também funciona quando a aba alvo não está visível (em segundo plano, ou com a janela do navegador minimizada ou encoberta): a página rola e a tool responde sem esperar o tempo limite.
 
 ## Invariantes (nunca podem quebrar)
 - I1: Toda entrada de mouse e teclado gerada pelas ações chega à página como entrada confiável do usuário (`isTrusted`).
