@@ -6,7 +6,8 @@ console and network.
 
 ## Why
 
-Claude's built-in computer-use feature recently started blocking access to amazon.com. Instead of waiting,
+Claude's built-in computer-use feature recently started blocking access to amazon.com
+([anthropics/claude-code#114233](https://github.com/anthropics/claude-code/issues/114233)). Instead of waiting,
 I built my own: a browser toolkit that runs entirely on my machine, inside my own browser profile, and that
 I fully control.
 
