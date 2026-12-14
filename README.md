@@ -1,79 +1,102 @@
-# phoenix-template
+# computer-use-extension
 
-Template para projetos **regeneráveis**, em qualquer linguagem e arquitetura, inspirado em
-[The Phoenix Architecture](https://chadfowler.com/regenerative-software/) (Chad Fowler).
+Extensão do **Microsoft Edge** + servidor **MCP** local que deixa o Claude (Claude Code e Claude Desktop)
+usar o navegador: abrir páginas, tirar screenshots, ler a página, clicar, digitar, preencher formulários
+e inspecionar console e rede.
 
-A ideia: **spec + evals + decisões são o ativo**; a implementação é descartável e pode ser regenerada
-a qualquer momento. Quem garante que nada se perde não é a memória da IA, e sim os gates.
-
-## Estrutura
+O Claude só mexe nas abas de um **grupo dedicado chamado "Claude"**; o resto do navegador fica de fora.
 
 ```
-spec/          O QUÊ  — o que cada módulo promete, com IDs (B1 comportamento, I1 invariante, Q1 qualidade)
-evals/         PROVA  — evals/<modulo>/, em qualquer linguagem, cada um declarando "covers: B1"
-decisions/     PORQUÊ — ADRs imutáveis (inclusive a escolha de stack e de arquitetura)
-scripts/       gates.sh, gates.d/ (gates da stack) e check_spec_coverage.py
-.claude/       skills (/iniciar, /mudanca, /extrair-spec, /regenerar) e hooks
-.githooks/     pre-commit que roda os gates
+Claude (Code / Desktop) ──stdio── servidor MCP (Node) ──WebSocket 127.0.0.1:17321 + token── extensão Edge ──CDP── abas do grupo "Claude"
 ```
 
-O template não impõe linguagem, pastas de código nem arquitetura. Isso é decidido no `/iniciar`
-e registrado em ADRs.
+## Ferramentas
 
-## Começar um projeto
-
-1. No GitHub: **Use this template** → novo repositório.
-2. Clone e abra no Claude Code. Rode `/iniciar` (ou `/iniciar API em Go para ...`).
-   Ele pergunta a stack, registra a decisão, cria os gates em `scripts/gates.d/`, ajusta o CI
-   e ativa o pre-commit (`git config core.hooksPath .githooks`).
-
-Requisitos na máquina: `git`, `bash` e `python3` (usados pelos gates e hooks, só biblioteca padrão).
-
-## Fluxo de trabalho
-
-Trunk-based: commits pequenos direto na `main`. Cada commit passa pelo pre-commit e cada push pelo CI,
-com os mesmos gates. A única branch do processo é a do `/regenerar`, que é descartável.
-
-## Uso no dia a dia (Claude Code)
-
-| Situação | Comando |
+| Grupo | Tools |
 |---|---|
-| Configurar um projeto novo | `/iniciar` |
-| Qualquer alteração (feature, regra, bug, refatoração) | `/mudanca <o que você quer>` |
-| Trazer código existente para o processo | `/extrair-spec <modulo>` |
-| Testar se um módulo é realmente regenerável | `/regenerar <modulo>` |
+| Abas | `tabs_list`, `tab_create`, `tab_select`, `tab_close` |
+| Navegação | `navigate` (URL, voltar, avançar, recarregar), `wait_for` (texto, elemento por nome/papel, tempo) |
+| Leitura | `screenshot`, `zoom`, `snapshot` (árvore de acessibilidade com refs), `find`, `get_text`, `get_html` |
+| Ações | `click`, `hover`, `type`, `press_key`, `scroll`, `scroll_to`, `fill_form`, `drag` (por ref ou coordenada) |
+| Diagnóstico | `console_messages`, `network_requests`, `evaluate_js` (desligável) |
 
-O `/mudanca` para depois de escrever spec + evals (vermelhos) e pede sua revisão.
-Só depois da aprovação ele implementa.
+Fluxo típico: `snapshot` ou `find` → pegar a `ref` → `click`/`type` pela ref → `wait_for` → `screenshot`.
+As entradas de mouse e teclado chegam à página como entrada real do usuário (`isTrusted`).
 
-## O que garante o processo
+## Instalação
 
-| Camada | O que faz |
-|---|---|
-| `CLAUDE.md` | Regras carregadas em toda sessão |
-| Hook `PreToolUse` | Pede sua aprovação antes de qualquer edição em `spec/`, `evals/`, `decisions/`, `scripts/`, `.claude/`, `.github/`, `.githooks/`, `CLAUDE.md` |
-| Hook `Stop` | Não deixa o Claude encerrar com gates vermelhos (até 3 tentativas; depois libera e avisa) |
-| `scripts/gates.sh` | spec-coverage + eval apagado só com `~~ID~~` na spec + testes dos verificadores + cada `scripts/gates.d/*.sh` da stack |
-| `.githooks/pre-commit` | Mesmos gates (modo rápido) antes de cada commit |
-| CI | Mesmos gates, cobrindo todos os commits de cada push na `main` |
+Requisitos: Node 24+, Microsoft Edge.
 
-## Convenções
+```powershell
+npm ci
+npm run build
+```
 
-- **Spec**: itens `- B1: ...`. Nunca reutilize ID. Item removido vai para `## Removidos` como `- ~~B3~~ motivo`.
-  Item que não dá para automatizar: `<!-- sem-eval: motivo -->` na linha (vira aviso).
-- **Evals**: `evals/<modulo>/`, qualquer linguagem. Declare o que cobre com um comentário/chave
-  `covers: B1, I2` (ou `cobre: [B1]` em YAML) ou uma anotação/helper `covers("B1")`.
-  Outro módulo: `pagamento:B1`. Evals lentos/caros (ex.: LLM) devem ser pulados quando `PHOENIX_FAST=1`.
-- **Gates da stack**: `scripts/gates.d/*.sh`, em ordem alfabética. O mínimo é um que execute os evals.
-  Veja `scripts/gates.d/README.md`.
-- **ADR**: só quando havia alternativa plausível ou a regra veio de um erro real. Imutável depois de aceita.
-- **Commits**: separe `spec(...)` de `impl(...)`, com IDs, ADR e resumo da conversa (`git config commit.template .gitmessage`).
+1. **Extensão:** em `edge://extensions`, ligue o *Modo de desenvolvedor* → *Carregar sem compactação* →
+   escolha `dist/extension`.
+2. **Token:** invente um token longo (ex.: `node -e "console.log(crypto.randomUUID())"`). Clique no ícone
+   da extensão e preencha **porta** (padrão `17321`) e **token**. A tela mostra o estado da conexão.
+3. **Cliente MCP:** registre o servidor com o mesmo token.
 
-## Limitações conhecidas
+   Claude Code (`.mcp.json` na raiz do projeto em que for usar — não versione, contém o token):
 
-- O hook de Bash é heurístico; comandos muito indiretos podem passar sem pedir aprovação.
-  A barreira final é o CI.
-- O comportamento de `"ask"` dos hooks em modo `bypassPermissions` não está documentado; nesse modo,
-  conte com o pre-commit e o CI.
-- O arquivo `.phoenix/fase` (que pausa o hook Stop durante a revisão) pode ser escrito pela própria IA.
-  É uma conveniência, não uma trava.
+   ```json
+   {
+     "mcpServers": {
+       "edge": {
+         "command": "node",
+         "args": ["C:/Projetos/computer-use-extension/dist/server/main.js"],
+         "env": { "CUE_TOKEN": "<seu token>" }
+       }
+     }
+   }
+   ```
+
+   Claude Desktop: o mesmo bloco dentro de `mcpServers` no `claude_desktop_config.json`
+   (*Configurações → Desenvolvedor → Editar configuração*). Use barras `/` nos caminhos e reinicie o app.
+   Na versão da Microsoft Store o arquivo real fica em
+   `%LOCALAPPDATA%\Claude-Data\claude_<id>\claude_desktop_config.json`.
+
+Depois de atualizar o código, rode `npm run build`, recarregue a extensão em `edge://extensions` e
+reinicie o cliente MCP.
+
+### Variáveis do servidor
+
+| Variável | Padrão | Uso |
+|---|---|---|
+| `CUE_TOKEN` | — (obrigatória) | Token que a extensão precisa apresentar |
+| `CUE_PORTA` | `17321` | Porta da ponte WebSocket (só em `127.0.0.1`) |
+| `CUE_TIMEOUT_MS` | `30000` | Tempo máximo de resposta da extensão por tool |
+| `CUE_SEM_JS` | — | `1` remove a tool `evaluate_js` |
+
+Vários clientes ao mesmo tempo (ex.: Claude Desktop abre duas instâncias) compartilham a extensão:
+a primeira instância vira a central e as outras repassam por ela ([ADR 0004](decisions/0004-varias-instancias-com-central.md)).
+
+## Segurança
+
+- A ponte escuta só em `127.0.0.1`; conexões sem o token certo são recusadas.
+- Páginas internas (`edge://`, `chrome://`, `about:` exceto `about:blank`) e lojas de extensões nunca são abertas.
+- O Claude só enxerga e controla as abas do grupo "Claude".
+- Trate o token como senha; se vazar, troque nos dois lados (extensão e cliente MCP).
+
+## Desenvolvimento
+
+Este projeto segue o processo **Phoenix** (software regenerável): `spec/` diz o que o sistema promete,
+`evals/` prova, `decisions/` registra o porquê; o código em `src/` é descartável. Regras em [CLAUDE.md](CLAUDE.md).
+
+```
+spec/        abas, navegacao, leitura, acoes, diagnostico, conexao (itens B/I/Q com IDs)
+evals/       provas executáveis por módulo (Vitest + Playwright no Edge instalado)
+decisions/   ADRs: stack, ponte WebSocket + CDP, evals no Edge, várias instâncias
+src/server/  servidor MCP (stdio) e ponte WebSocket
+src/extension/  service worker MV3, CDP, tela de opções
+```
+
+```powershell
+bash scripts/gates.sh                   # todos os gates (typecheck, unit, evals)
+$env:PHOENIX_FAST=1; bash scripts/gates.sh   # pula os evals que abrem o navegador
+```
+
+Os evals usam o **Edge já instalado** (sem baixar navegador) e carregam a extensão via CDP
+([ADR 0003](decisions/0003-evals-no-edge-instalado.md)). Qualquer alteração passa por `/mudanca`
+no Claude Code: spec + evals primeiro, revisão, depois implementação.
