@@ -1,102 +1,142 @@
 # computer-use-extension
 
-Extensão do **Microsoft Edge** + servidor **MCP** local que deixa o Claude (Claude Code e Claude Desktop)
-usar o navegador: abrir páginas, tirar screenshots, ler a página, clicar, digitar, preencher formulários
-e inspecionar console e rede.
+A **Microsoft Edge** extension plus a local **MCP** server that lets Claude (Claude Code and Claude Desktop)
+drive the browser: open pages, take screenshots, read the page, click, type, fill forms and inspect the
+console and network.
 
-O Claude só mexe nas abas de um **grupo dedicado chamado "Claude"**; o resto do navegador fica de fora.
+## Why
 
-```
-Claude (Code / Desktop) ──stdio── servidor MCP (Node) ──WebSocket 127.0.0.1:17321 + token── extensão Edge ──CDP── abas do grupo "Claude"
-```
+Claude's built-in computer-use feature recently started blocking access to amazon.com. Instead of waiting,
+I built my own: a browser toolkit that runs entirely on my machine, inside my own browser profile, and that
+I fully control.
 
-## Ferramentas
+## How it was built: Phoenix (regenerable software)
 
-| Grupo | Tools |
+This project is also an experiment in **building fast, the modern way**. Code is now cheap to write with
+an AI pair, so the code is treated as disposable. What has to survive is *what* the system promises,
+*proof* that it keeps those promises, and *why* each choice was made. The approach is inspired by
+[The Phoenix Architecture](https://chadfowler.com/regenerative-software/) (Chad Fowler).
+
+| Durable (source of truth) | Disposable (regenerable) |
 |---|---|
-| Abas | `tabs_list`, `tab_create`, `tab_select`, `tab_close` |
-| Navegação | `navigate` (URL, voltar, avançar, recarregar), `wait_for` (texto, elemento por nome/papel, tempo) |
-| Leitura | `screenshot`, `zoom`, `snapshot` (árvore de acessibilidade com refs), `find`, `get_text`, `get_html` |
-| Ações | `click`, `hover`, `type`, `press_key`, `scroll`, `scroll_to`, `fill_form`, `drag` (por ref ou coordenada) |
-| Diagnóstico | `console_messages`, `network_requests`, `evaluate_js` (desligável) |
+| [`spec/`](spec): what each module promises, as numbered items (`B1` behavior, `I1` invariant, `Q1` quality) | the implementation in [`src/`](src) |
+| [`evals/`](evals): executable proofs; each declares the items it covers (`covers("B12")`) | unit tests of the implementation |
+| [`decisions/`](decisions): ADRs explaining every non-obvious choice | |
 
-Fluxo típico: `snapshot` ou `find` → pegar a `ref` → `click`/`type` pela ref → `wait_for` → `screenshot`.
-As entradas de mouse e teclado chegam à página como entrada real do usuário (`isTrusted`).
+What that buys:
 
-## Instalação
+- **Requirement verification.** A gate fails if any spec item has no eval covering it. The evals run
+  against the real installed Edge with the real extension loaded, so they check observable behavior,
+  not internals.
+- **Decision traceability.** Every change goes spec → evals (red) → human review → implementation (green).
+  It lands as two commits, `spec(...)` and `impl(...)`, whose messages list the affected IDs, the ADR and
+  a summary of the conversation that led to the change.
+- **Speed without drift.** The AI writes most of the code. Hooks stop it from editing `spec/`, `evals/` or
+  `decisions/` without approval, and from finishing a task with red gates. Pre-commit and CI run the same
+  gates.
+- **Regenerability.** Any module can be deleted and rewritten from its spec and evals alone.
 
-Requisitos: Node 24+, Microsoft Edge.
+Example: the click-by-ref bug that closed dropdown menus became spec item
+[`acoes:B12`](spec/acoes.md), then a failing eval, then the fix. See the commit history.
+
+> Specs, evals, ADRs and code comments are written in Portuguese, my native language.
+
+## Architecture
+
+```
+Claude (Code / Desktop) ──stdio── MCP server (Node) ──WebSocket 127.0.0.1:17321 + token── Edge extension ──CDP── tabs in the "Claude" group
+```
+
+- Claude only sees and controls tabs in a dedicated **tab group named "Claude"**. The rest of the browser
+  is off-limits.
+- The extension (Manifest V3) uses `chrome.debugger` (Chrome DevTools Protocol), so mouse and keyboard
+  input reaches the page as trusted user input (`isTrusted`).
+- Several MCP clients at once share one extension: the first server instance becomes the hub and the
+  others relay through it ([ADR 0004](decisions/0004-varias-instancias-com-central.md)).
+
+## Tools
+
+| Group | Tools |
+|---|---|
+| Tabs | `tabs_list`, `tab_create`, `tab_select`, `tab_close` |
+| Navigation | `navigate` (URL, back, forward, reload), `wait_for` (text, element by accessible name/role, time) |
+| Reading | `screenshot`, `zoom`, `snapshot` (accessibility tree with refs), `find`, `get_text`, `get_html` |
+| Actions | `click`, `hover`, `type`, `press_key`, `scroll`, `scroll_to`, `fill_form`, `drag` (by ref or coordinates) |
+| Diagnostics | `console_messages`, `network_requests`, `evaluate_js` (can be disabled) |
+
+Typical flow: `snapshot` or `find` → take a `ref` → `click`/`type` by ref → `wait_for` → `screenshot`.
+
+## Setup
+
+Requirements: Node 24+ and Microsoft Edge.
 
 ```powershell
 npm ci
 npm run build
 ```
 
-1. **Extensão:** em `edge://extensions`, ligue o *Modo de desenvolvedor* → *Carregar sem compactação* →
-   escolha `dist/extension`.
-2. **Token:** invente um token longo (ex.: `node -e "console.log(crypto.randomUUID())"`). Clique no ícone
-   da extensão e preencha **porta** (padrão `17321`) e **token**. A tela mostra o estado da conexão.
-3. **Cliente MCP:** registre o servidor com o mesmo token.
+1. **Extension:** open `edge://extensions`, turn on *Developer mode*, click *Load unpacked* and pick
+   `dist/extension`.
+2. **Token:** generate a long random token, for example `node -e "console.log(crypto.randomUUID())"`.
+   Click the extension icon and enter the **port** (default `17321`) and the **token**. The popup shows the
+   connection state.
+3. **MCP client:** register the server with the same token.
 
-   Claude Code (`.mcp.json` na raiz do projeto em que for usar — não versione, contém o token):
+   Claude Code: add a `.mcp.json` file to the project where you'll use it. Don't commit it, because it
+   holds the token.
 
    ```json
    {
      "mcpServers": {
        "edge": {
          "command": "node",
-         "args": ["C:/Projetos/computer-use-extension/dist/server/main.js"],
-         "env": { "CUE_TOKEN": "<seu token>" }
+         "args": ["<path-to-repo>/dist/server/main.js"],
+         "env": { "CUE_TOKEN": "<your token>" }
        }
      }
    }
    ```
 
-   Claude Desktop: o mesmo bloco dentro de `mcpServers` no `claude_desktop_config.json`
-   (*Configurações → Desenvolvedor → Editar configuração*). Use barras `/` nos caminhos e reinicie o app.
-   Na versão da Microsoft Store o arquivo real fica em
+   Claude Desktop: add the same block under `mcpServers` in `claude_desktop_config.json`
+   (*Settings → Developer → Edit config*). Use forward slashes in paths and restart the app. In the
+   Microsoft Store build, the file the app actually reads is
    `%LOCALAPPDATA%\Claude-Data\claude_<id>\claude_desktop_config.json`.
 
-Depois de atualizar o código, rode `npm run build`, recarregue a extensão em `edge://extensions` e
-reinicie o cliente MCP.
+After changing the code: run `npm run build`, reload the extension in `edge://extensions`, then restart the
+MCP client.
 
-### Variáveis do servidor
+### Server environment variables
 
-| Variável | Padrão | Uso |
+| Variable | Default | Purpose |
 |---|---|---|
-| `CUE_TOKEN` | — (obrigatória) | Token que a extensão precisa apresentar |
-| `CUE_PORTA` | `17321` | Porta da ponte WebSocket (só em `127.0.0.1`) |
-| `CUE_TIMEOUT_MS` | `30000` | Tempo máximo de resposta da extensão por tool |
-| `CUE_SEM_JS` | — | `1` remove a tool `evaluate_js` |
+| `CUE_TOKEN` | none (required) | Token the extension must present |
+| `CUE_PORTA` | `17321` | WebSocket bridge port (bound to `127.0.0.1` only) |
+| `CUE_TIMEOUT_MS` | `30000` | Max time to wait for the extension per tool call |
+| `CUE_SEM_JS` | unset | Set to `1` to remove the `evaluate_js` tool |
 
-Vários clientes ao mesmo tempo (ex.: Claude Desktop abre duas instâncias) compartilham a extensão:
-a primeira instância vira a central e as outras repassam por ela ([ADR 0004](decisions/0004-varias-instancias-com-central.md)).
+## Security
 
-## Segurança
+- The bridge listens on `127.0.0.1` only, and connections without the right token are rejected.
+- Browser-internal pages (`edge://`, `chrome://`, and `about:` except `about:blank`) and extension stores
+  are never opened.
+- Claude only sees and controls tabs in the "Claude" group.
+- Treat the token like a password. If it leaks, change it on both sides (extension and MCP client).
 
-- A ponte escuta só em `127.0.0.1`; conexões sem o token certo são recusadas.
-- Páginas internas (`edge://`, `chrome://`, `about:` exceto `about:blank`) e lojas de extensões nunca são abertas.
-- O Claude só enxerga e controla as abas do grupo "Claude".
-- Trate o token como senha; se vazar, troque nos dois lados (extensão e cliente MCP).
-
-## Desenvolvimento
-
-Este projeto segue o processo **Phoenix** (software regenerável): `spec/` diz o que o sistema promete,
-`evals/` prova, `decisions/` registra o porquê; o código em `src/` é descartável. Regras em [CLAUDE.md](CLAUDE.md).
+## Development
 
 ```
-spec/        abas, navegacao, leitura, acoes, diagnostico, conexao (itens B/I/Q com IDs)
-evals/       provas executáveis por módulo (Vitest + Playwright no Edge instalado)
-decisions/   ADRs: stack, ponte WebSocket + CDP, evals no Edge, várias instâncias
-src/server/  servidor MCP (stdio) e ponte WebSocket
-src/extension/  service worker MV3, CDP, tela de opções
+spec/           abas, navegacao, leitura, acoes, diagnostico, conexao
+evals/          executable proofs per module (Vitest + Playwright on the installed Edge)
+decisions/      ADRs: stack, WebSocket + CDP bridge, evals on installed Edge, multiple instances
+src/server/     MCP server (stdio) and WebSocket bridge
+src/extension/  MV3 service worker, CDP layer, options popup
 ```
 
 ```powershell
-bash scripts/gates.sh                   # todos os gates (typecheck, unit, evals)
-$env:PHOENIX_FAST=1; bash scripts/gates.sh   # pula os evals que abrem o navegador
+bash scripts/gates.sh                        # all gates: coverage, typecheck, unit, evals
+$env:PHOENIX_FAST=1; bash scripts/gates.sh   # skip the evals that open the browser
 ```
 
-Os evals usam o **Edge já instalado** (sem baixar navegador) e carregam a extensão via CDP
-([ADR 0003](decisions/0003-evals-no-edge-instalado.md)). Qualquer alteração passa por `/mudanca`
-no Claude Code: spec + evals primeiro, revisão, depois implementação.
+The evals use the **Edge already installed** on the machine, with no browser download, and load the
+extension through CDP ([ADR 0003](decisions/0003-evals-no-edge-instalado.md)). Changes go through the
+`/mudanca` skill in Claude Code; the full rules are in [CLAUDE.md](CLAUDE.md).
