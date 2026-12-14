@@ -79,13 +79,23 @@ export async function iniciarEdgeSemPlaywright(porta: number, token: string): Pr
     "--no-default-browser-check",
     "--enable-unsafe-extension-debugging",
     "--window-size=1280,720",
+    // Como o Playwright faz por padrão: em runners Linux (Ubuntu 24.04) o sandbox não sobe.
+    "--no-sandbox",
     "about:blank",
-  ], { stdio: "ignore" });
+  ], { stdio: ["ignore", "ignore", "pipe"] });
+  let saidaDeErro = "";
+  processo.stderr?.on("data", (d) => { saidaDeErro = (saidaDeErro + String(d)).slice(-2000); });
+  let saiu: number | null | undefined;
+  processo.on("exit", (codigo) => { saiu = codigo; });
 
   const versao = await esperar(async () => {
+    if (saiu !== undefined) throw new Error(`Edge terminou (código ${saiu}).`);
     const r = await fetch(`http://127.0.0.1:${portaCdp}/json/version`);
     return r.ok ? ((await r.json()) as { webSocketDebuggerUrl: string }) : undefined;
-  }, 20_000, "Edge abrir a porta de depuração");
+  }, 20_000, "Edge abrir a porta de depuração").catch((e) => {
+    processo.kill();
+    throw new Error(`${e.message}\nSaída de erro do Edge (final):\n${saidaDeErro || "(vazia)"}`);
+  });
   const cdp = await Cdp.conectar(versao.webSocketDebuggerUrl);
 
   const { id } = await cdp.enviar("Extensions.loadUnpacked", { path: EXTENSAO });
