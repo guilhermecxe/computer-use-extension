@@ -183,6 +183,27 @@ async function mouse(tabId: number, type: string, p: { x: number; y: number }, e
   await enviar(tabId, "Input.dispatchMouseEvent", { type, x: p.x, y: p.y, ...extra });
 }
 
+/**
+ * Roda na página: rola, como a roda do mouse faria, o primeiro ancestral rolável do elemento no ponto
+ * que ainda pode andar na direção pedida; sem nenhum, rola o documento.
+ */
+const rolarPorScript = `function (x, y, dx, dy) {
+  const doc = document.scrollingElement || document.documentElement;
+  const podeRolar = (el) => {
+    if (el === doc) return true;
+    const s = getComputedStyle(el);
+    const rolaY = dy !== 0 && /(auto|scroll|overlay)/.test(s.overflowY) && el.scrollHeight > el.clientHeight;
+    const rolaX = dx !== 0 && /(auto|scroll|overlay)/.test(s.overflowX) && el.scrollWidth > el.clientWidth;
+    if (!rolaY && !rolaX) return false;
+    if (dy > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && !rolaX) return false;
+    if (dy < 0 && el.scrollTop <= 0 && !rolaX) return false;
+    return true;
+  };
+  let el = document.elementFromPoint(x, y);
+  while (el && el !== doc && !podeRolar(el)) el = el.parentElement;
+  (el || doc).scrollBy({ left: dx, top: dy, behavior: "instant" });
+}`;
+
 async function clicar(tabId: number, p: { x: number; y: number }, botao: keyof typeof BOTOES = "esquerdo", cliques = 1, modificadores = 0) {
   const [button, buttons] = BOTOES[botao];
   await mouse(tabId, "mouseMoved", p, { modifiers: modificadores });
@@ -373,6 +394,13 @@ export const EXECUTORES: Record<string, (a: Args) => Promise<Saida>> = {
       cima: { deltaX: 0, deltaY: -passo }, baixo: { deltaX: 0, deltaY: passo },
       esquerda: { deltaX: -passo, deltaY: 0 }, direita: { deltaX: passo, deltaY: 0 },
     }[a.direcao as "cima"]!;
+    // Com a página oculta (aba em segundo plano, janela minimizada ou encoberta), o navegador não
+    // confirma eventos de roda até a página voltar a ser desenhada: a tool travaria e a rolagem
+    // aconteceria depois. Nesse caso rola por script o elemento rolável sob o ponto.
+    if ((await avaliar<string>(id, "document.visibilityState")) === "hidden") {
+      await avaliar(id, `(${rolarPorScript})(${p.x}, ${p.y}, ${delta.deltaX}, ${delta.deltaY})`);
+      return ok;
+    }
     await mouse(id, "mouseWheel", p, delta);
     await esperarMs(300);
     return ok;
